@@ -962,6 +962,12 @@ step "ci.yml / test: HMAC-SHA256 (every test of tests/hmac.rs ran)"
 ( export CARGO_TERM_COLOR="always" RUSTFLAGS="-Dwarnings"; scripts/run_tests.sh hmac=6 -- cargo test --test hmac )
 )
 
+step "ci.yml / test: RFC 8032 Ed25519 vectors (every test of tests/rfc8032.rs ran)"
+(
+  gh_step ci.yml.test
+( export CARGO_TERM_COLOR="always" RUSTFLAGS="-Dwarnings"; scripts/run_tests.sh rfc8032=3 -- cargo test --test rfc8032 )
+)
+
 step "ci.yml / float-environment: Float environment (debug and release)"
 (
   gh_step ci.yml.float-environment

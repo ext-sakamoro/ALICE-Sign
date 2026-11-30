@@ -29,9 +29,11 @@ pub struct KeyPair {
 }
 
 impl KeyPair {
-    /// Generate a key from a caller-supplied CSPRNG (feature `rand`).
+    /// Generate a key from a caller-supplied CSPRNG (feature `rand`, rand_core 0.10
+    /// traits): the 32-byte seed is the CSPRNG's next 32 bytes, as for
+    /// [`KeyPair::from_seed`].
     #[cfg(feature = "rand")]
-    pub fn generate<R: rand_core::CryptoRng + rand_core::RngCore>(rng: &mut R) -> Self {
+    pub fn generate<R: rand_core::CryptoRng + ?Sized>(rng: &mut R) -> Self {
         let signing = SigningKey::generate(rng);
         let verifying = signing.verifying_key();
         Self { signing, verifying }

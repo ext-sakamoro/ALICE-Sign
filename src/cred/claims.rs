@@ -119,7 +119,7 @@ impl Claim {
 
     /// A claim of `name` and `value` under a fresh salt drawn from `rng` (feature `rand`).
     #[cfg(feature = "rand")]
-    pub fn with_random_salt<R: rand_core::CryptoRng + rand_core::RngCore>(
+    pub fn with_random_salt<R: rand_core::CryptoRng + ?Sized>(
         name: impl Into<String>,
         value: impl Into<String>,
         rng: &mut R,
@@ -527,25 +527,27 @@ mod tests {
     #[test]
     fn a_random_salt_is_drawn_fresh_for_each_claim() {
         struct Counting(u8);
-        impl rand_core::RngCore for Counting {
-            fn next_u32(&mut self) -> u32 {
-                rand_core::impls::next_u32_via_fill(self)
+        impl rand_core::TryRng for Counting {
+            type Error = core::convert::Infallible;
+            fn try_next_u32(&mut self) -> Result<u32, Self::Error> {
+                let mut b = [0u8; 4];
+                self.try_fill_bytes(&mut b)?;
+                Ok(u32::from_le_bytes(b))
             }
-            fn next_u64(&mut self) -> u64 {
-                rand_core::impls::next_u64_via_fill(self)
+            fn try_next_u64(&mut self) -> Result<u64, Self::Error> {
+                let mut b = [0u8; 8];
+                self.try_fill_bytes(&mut b)?;
+                Ok(u64::from_le_bytes(b))
             }
-            fn fill_bytes(&mut self, dest: &mut [u8]) {
+            fn try_fill_bytes(&mut self, dest: &mut [u8]) -> Result<(), Self::Error> {
                 for b in dest {
                     self.0 = self.0.wrapping_add(1);
                     *b = self.0;
                 }
-            }
-            fn try_fill_bytes(&mut self, dest: &mut [u8]) -> Result<(), rand_core::Error> {
-                self.fill_bytes(dest);
                 Ok(())
             }
         }
-        impl rand_core::CryptoRng for Counting {}
+        impl rand_core::TryCryptoRng for Counting {}
         let mut rng = Counting(0);
         let a = Claim::with_random_salt("a", "1", &mut rng);
         let b = Claim::with_random_salt("b", "1", &mut rng);

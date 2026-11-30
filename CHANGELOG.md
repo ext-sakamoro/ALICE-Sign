@@ -5,6 +5,7 @@ All notable changes to alice-sign are documented here.
 ## [Unreleased]
 
 ### Changed
+- **Breaking:** 版を 0.1.0 から 0.2.0 にした 依存の major を上げた: `ed25519-dalek` 2.1 → 3 (`curve25519-dalek` 4.1.3 → 5.1.0、RUSTSEC-2026-0620 の修正版)、`sha2` 0.10 → 0.11、`rand_core` 0.6 → 0.10 (feature `rand`) 呼び手に見える変更は feature `rand` の 2 つの関数の型の境界だけ: `KeyPair::generate<R>` と `cred::claims::Claim::with_random_salt<R>` は `R: rand_core::CryptoRng + rand_core::RngCore` (0.6) から `R: rand_core::CryptoRng + ?Sized` (0.10) になった (0.10 の `CryptoRng` は `Rng` を含む) 0.6 の RNG を渡していた呼び手は rand_core 0.10 の RNG に替える `generate` は以前と同じく RNG の次の 32 byte を seed にする 署名・公開鍵・hash・HMAC・Merkle の bytes と `SIGN_SEMANTICS_ID` は変わらない (`tests/golden.rs` の 9 件の署名、`tests/sign_semantics_id.rs`) 試験の参照に使う `hmac` (dev-dependency のみ) は 0.13 にした
 - CI (ALICE-Law G11 (c)): この repository が持つ共有の写しのうち表で移行中の行 9 件を各 owner の main と同じ target の bytes にし、`.github/shared-files-pin` / `.github/g11-table-pin` / `.github/public-text-pin` を ALICE-Law 5e397e3 に上げた (移行中の行の写しがすべて target、指摘 0)
 - CI (ALICE-Law G9 / G11): 識別子の移動の検査器 (`scripts/id_move_check.py` と試験) を共有の新しい bytes にし、新しく足した associated const を受けるようにした 他の共有の file も ALICE-Law 40973a8a の表が計画した bytes にし、shared-files と G11 の表の pin を上げた
 
@@ -21,6 +22,7 @@ All notable changes to alice-sign are documented here.
 - Licence: `MIT OR Apache-2.0` → `LicenseRef-Proprietary`
 
 ### Added
+- 試験 `tests/rfc8032.rs`: RFC 8032 section 7.1 の TEST 1 から 3 (秘密鍵・公開鍵・message・署名は RFC から写した値) を `KeyPair::from_seed` / `sign` が byte で再現し、`verify` と `verify_strict` が受け、署名の 1 bit や message の違いを拒む CI の Test job で `scripts/run_tests.sh rfc8032=3` として走る 署名する message の末尾を 1 byte 落とす変異で失敗する
 - CI: 他の crate の `PREVIOUS_*_SEMANTICS_IDS` は一覧全体としてだけ使える (`contains` / `len` / `is_empty`、全体を回す iterator や for、引数として丸ごと渡す) とし、添字・slice のパターン・`.first` / `next` / `take` などを拒む `scripts/upstream_previous_ids_check.py` と試験を足した (ALICE-Edge と同じ中身の共有 file) 上流は major で一覧を空にする 走査した .rs が 0 件なら失敗 (ci.yml と preflight)
 - `cred::claims` (feature `cred`): 名前つきの claim を credential の payload に入れ、一部だけを見せる選択開示 `ClaimSet::new(claims)` が claim ごとの salt つき leaf の Merkle の根と件数から payload を作り (同じ名前は `ClaimError::DuplicateName`)、`SignedCredential::sign` がそれに署名する `ClaimSet::disclose(names)` の `Disclosure` は `Disclosure::verify(payload)` で `verify_at` の返した payload に照らされ、見せた claim だけを返す (`NotCovered` / `BadIndex` / `BadProof`、claim のある集合で何も見せない時は `NothingShown`) 件数を payload に入れ、証明の長さと左右を位置から確かめるので、Merkle の最後の leaf の重複と内部の節を leaf に見せる形は通らない salt は暗号学的な乱数で claim ごとに新しく与える (feature `rand` の `Claim::with_random_salt(name, value, rng)`) 見せた位置と件数は隠した claim の名前の並びを、同じ credential の提示どうしは同じ hash を示すので、提示を結び付けられたくない相手ごとに credential と salt を新しくする
 - `semantics` module (ALICE-Law G6): `SIGN_SEMANTICS_PINS` (Ed25519 の公開鍵と署名、SHA-256、HMAC-SHA256、Merkle の根、`verify` / `verify_strict` の判定、5 つの固定値) と、その畳み込み `SIGN_SEMANTICS_ID` (`4bab96c9a3e77917a1b6e2af057da23f50109dd6c846b5b9e3792dc89b59ff11`)、`PREVIOUS_SIGN_SEMANTICS_IDS` (空)、`fold_semantics_pins` (cred が使っていたものをこの module に移した、同じ手順) 試験 `tests/sign_semantics_id.rs` (各固定値を実行中の code から計算し直す、畳み込みが識別子と一致、doc の hex、表の順序に依らない) を debug と release で ubuntu / macOS / Windows で走らせる

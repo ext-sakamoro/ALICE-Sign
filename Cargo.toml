@@ -1,6 +1,6 @@
 [package]
 name = "alice-sign"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 authors = ["Moroya Sakamoto <sakamoro@alicelaw.net>"]
 description = "Ed25519 signatures, SHA-256 hashing, HMAC-SHA256 and a SHA-256 Merkle tree with fixed, tested byte layouts"
@@ -12,7 +12,7 @@ categories = ["cryptography", "no-std"]
 
 [features]
 default = []
-# KeyPair::generate takes a caller-supplied CSPRNG (rand_core 0.6 traits)
+# KeyPair::generate takes a caller-supplied CSPRNG (rand_core 0.10 traits)
 rand = ["dep:rand_core", "ed25519-dalek/rand_core"]
 # TimeStamp / TimeStampToken (a signed time statement over a payload hash)
 timestamp = []
@@ -22,10 +22,10 @@ vc = []
 cred = []
 
 [dependencies]
-sha2 = { version = "0.10", default-features = false }
-ed25519-dalek = { version = "2.1", default-features = false, features = ["fast", "zeroize"] }
-rand_core = { version = "0.6", default-features = false, optional = true }
+sha2 = { version = "0.11", default-features = false }
+ed25519-dalek = { version = "3", default-features = false, features = ["fast", "zeroize"] }
+rand_core = { version = "0.10", default-features = false, optional = true }
 
 [dev-dependencies]
 # reference implementation for tests/hmac.rs only
-hmac = "0.12"
+hmac = "0.13"

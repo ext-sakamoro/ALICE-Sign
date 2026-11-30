@@ -10,7 +10,7 @@
 //!   length, an empty tag and a tag shorter than 16 bytes are refused.
 
 use alice_sign::mac::{ct_eq, hmac_sha256, verify_hmac_sha256, HmacSha256, HMAC_SHA256_LENGTH};
-use hmac::{Hmac, Mac};
+use hmac::{Hmac, KeyInit, Mac};
 use sha2::Sha256;
 
 fn hex(bytes: &[u8]) -> String {
