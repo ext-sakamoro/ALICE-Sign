@@ -46,7 +46,7 @@ pub use cred::{
     SemanticsCheck, SignedCredential, ValidityWindow, CRED_SEMANTICS_PINS, KEY_ID_LENGTH,
     PREVIOUS_SEMANTICS_IDS, SEMANTICS_ID,
 };
-pub use error::HexError;
+pub use error::{HexError, KeyError};
 pub use hash::{hash_data, Hash};
 pub use mac::{ct_eq, hmac_sha256, verify_hmac_sha256, HmacSha256, HMAC_SHA256_LENGTH};
 pub use merkle::{MerkleProof, MerkleTree};

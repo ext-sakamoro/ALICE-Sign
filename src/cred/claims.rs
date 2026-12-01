@@ -29,7 +29,7 @@
 //! use alice_sign::cred::claims::{Claim, ClaimSet};
 //! use alice_sign::cred::{NoRevocations, SignedCredential, ValidityWindow};
 //! use alice_sign::KeyPair;
-//! let issuer = KeyPair::from_seed([7u8; 32]);
+//! let issuer = KeyPair::from_seed(&[7u8; 32]);
 //! let set = ClaimSet::new(vec![
 //!     Claim::new("age_over_18", "true", [1u8; 32]),
 //!     Claim::new("name", "Alice", [2u8; 32]),
@@ -570,7 +570,7 @@ mod tests {
     // its payload (and so any disclosure) is read
     #[test]
     fn a_disclosure_under_another_cred_identifier_is_refused() {
-        let issuer = KeyPair::from_seed([7u8; 32]);
+        let issuer = KeyPair::from_seed(&[7u8; 32]);
         let set = three();
         let mut cred =
             SignedCredential::sign(&issuer, set.payload(), ValidityWindow::new(1000, 2000));
@@ -589,8 +589,8 @@ mod tests {
     // all fail before the claims are read)
     #[test]
     fn a_disclosure_is_read_only_through_a_verified_credential() {
-        let issuer = KeyPair::from_seed([7u8; 32]);
-        let other = KeyPair::from_seed([8u8; 32]);
+        let issuer = KeyPair::from_seed(&[7u8; 32]);
+        let other = KeyPair::from_seed(&[8u8; 32]);
         let set = three();
         let cred = SignedCredential::sign(&issuer, set.payload(), ValidityWindow::new(1000, 2000));
         let d = set.disclose(&["age_over_18"]).expect("committed");

@@ -72,8 +72,8 @@ jobs:
       # debug and the release profile on each OS of the matrix (x86_64 and aarch64)
       - name: Semantics identifier (debug and release, every pin recomputed)
         run: |
-          scripts/run_tests.sh sign_semantics_id=4 -- cargo test --test sign_semantics_id
-          scripts/run_tests.sh sign_semantics_id=4 -- cargo test --release --test sign_semantics_id
+          scripts/run_tests.sh sign_semantics_id=5 -- cargo test --test sign_semantics_id
+          scripts/run_tests.sh sign_semantics_id=5 -- cargo test --release --test sign_semantics_id
       - name: run_tests.sh and build configuration guard (tests, then check)
         run: |
           PY=$(command -v python3 || command -v python)

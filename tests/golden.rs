@@ -49,7 +49,7 @@ const SIGNATURE: [[&str; 3]; 3] = [
 fn public_keys_and_signatures_match_the_moved_code() {
     let mut compared = 0;
     for (s, seed) in seeds().iter().enumerate() {
-        let kp = KeyPair::from_seed(*seed);
+        let kp = KeyPair::from_seed(seed);
         assert_eq!(kp.public().to_hex(), PUBLIC[s], "seed {s}");
         for (m, msg) in messages().iter().enumerate() {
             let sig = kp.sign(msg);
@@ -63,8 +63,8 @@ fn public_keys_and_signatures_match_the_moved_code() {
 
 #[test]
 fn a_signature_does_not_verify_for_another_message_or_key() {
-    let kp = KeyPair::from_seed(seeds()[1]);
-    let other = KeyPair::from_seed(seeds()[2]);
+    let kp = KeyPair::from_seed(&seeds()[1]);
+    let other = KeyPair::from_seed(&seeds()[2]);
     let sig = kp.sign(b"abc");
     assert!(!kp.public().verify(b"abd", &sig));
     assert!(!other.public().verify(b"abc", &sig));
@@ -202,5 +202,5 @@ fn a_timestamp_layout_signature_matches_the_moved_code() {
         hash_data(&bytes).to_hex(),
         "722e986f9f3547ed878dd68b15325d18391cd6e88331463d103ae0b892d85d46"
     );
-    assert_eq!(KeyPair::from_seed([7u8; 32]).sign(&bytes).to_hex(), "63ab91b36ce5b43b181d179c4d8369b8f920bf09c64a182b6090ce50484f9e6269ec311d4cd8eaccad70c32b14385135fb8655a14316cce18cfae5abd8813900");
+    assert_eq!(KeyPair::from_seed(&[7u8; 32]).sign(&bytes).to_hex(), "63ab91b36ce5b43b181d179c4d8369b8f920bf09c64a182b6090ce50484f9e6269ec311d4cd8eaccad70c32b14385135fb8655a14316cce18cfae5abd8813900");
 }

@@ -20,7 +20,7 @@
 //! ```
 //! use alice_sign::cred::{SignedCredential, ValidityWindow, NoRevocations};
 //! use alice_sign::{hash_data, KeyPair};
-//! let signer = KeyPair::from_seed([7u8; 32]);
+//! let signer = KeyPair::from_seed(&[7u8; 32]);
 //! let payload = hash_data(b"grant:read#42");
 //! let cred = SignedCredential::sign(&signer, payload, ValidityWindow::new(1000, 2000));
 //! assert_eq!(cred.verify_at(&signer.public(), 1500, &NoRevocations), Ok(&payload));
@@ -107,7 +107,7 @@ pub struct KeyId(pub [u8; KEY_ID_LENGTH]);
 impl KeyId {
     /// The key id of a public key.
     pub fn of(public: &PublicKey) -> Self {
-        let full = hash_data(&public.0);
+        let full = hash_data(public.as_bytes());
         let mut id = [0u8; KEY_ID_LENGTH];
         id.copy_from_slice(&full.0[..KEY_ID_LENGTH]);
         Self(id)
@@ -386,7 +386,7 @@ mod tests {
     use super::*;
 
     fn signer() -> KeyPair {
-        KeyPair::from_seed([0u8; 32])
+        KeyPair::from_seed(&[0u8; 32])
     }
 
     fn hex<const N: usize>(s: &str) -> [u8; N] {
@@ -439,7 +439,7 @@ mod tests {
     #[test]
     fn key_id_is_the_hash_prefix_of_the_public_key() {
         let pk = signer().public();
-        let full = hash_data(&pk.0);
+        let full = hash_data(pk.as_bytes());
         assert_eq!(KeyId::of(&pk).0, full.0[..KEY_ID_LENGTH]);
     }
 
@@ -477,30 +477,41 @@ mod tests {
         );
     }
 
-    // verify uses strict verification: a small-order public key, which plain
-    // `verify` accepts for any message, must be refused. (vectors from
-    // tests/verify_strict.rs: the identity point, and R = B / S = 1 under it.)
+    /// Under the key of the seed [0; 32], over the signing message of the payload
+    /// `grant:read#42` and the window 1000..2000: R = the identity point (small order),
+    /// S = k·a. Plain `verify` accepts it, `verify_strict` refuses it (values printed by a
+    /// separate program with curve25519-dalek and ed25519-dalek, copied here).
+    const SMALL_ORDER_R_SIG: &str = "0100000000000000000000000000000000000000000000000000000000000000dc269d2403cdfabf03db54225ae4b9019156b6f292e909a3effe049e77eeef07";
+
+    // verify uses strict verification: a signature whose R is a small-order point,
+    // which plain `verify` accepts, must be refused. A small-order public key cannot
+    // be held at all (PublicKey::from_bytes refuses it).
     #[test]
-    fn a_small_order_signer_is_rejected() {
-        let pk = PublicKey(hex::<32>(
-            "0100000000000000000000000000000000000000000000000000000000000000",
-        ));
-        let sig = Signature(hex::<64>(
-            "58666666666666666666666666666666666666666666666666666666666666660100000000000000000000000000000000000000000000000000000000000000",
-        ));
+    fn a_small_order_r_is_rejected_and_a_small_order_signer_cannot_be_held() {
+        let pk = KeyPair::from_seed(&[0u8; 32]).public();
+        let payload = hash_data(b"grant:read#42");
+        let window = ValidityWindow::new(1000, 2000);
+        let sig = Signature(hex::<64>(SMALL_ORDER_R_SIG));
         let cred = SignedCredential {
             key_id: KeyId::of(&pk),
-            payload: hash_data(b"grant:read#42"),
-            window: ValidityWindow::new(1000, 2000),
+            payload,
+            window,
             signer_public: pk,
             signature: sig,
             semantics_id: SEMANTICS_ID,
         };
-        // plain `verify` would accept this (small-order key, any message);
+        // plain `verify` accepts the signature over the signing message;
         // `verify_strict` refuses it, so the result is BadSignature
+        assert!(pk.verify(&signing_message(&cred.key_id, &payload, &window), &sig));
         assert_eq!(
             cred.verify_at(&pk, 1500, &NoRevocations),
             Err(CredError::BadSignature)
+        );
+        assert_eq!(
+            PublicKey::from_bytes(&hex::<32>(
+                "0100000000000000000000000000000000000000000000000000000000000000",
+            )),
+            Err(crate::KeyError::SmallOrder)
         );
     }
 
@@ -509,7 +520,7 @@ mod tests {
         let kp = signer();
         let payload = hash_data(b"grant:read#42");
         let cred = SignedCredential::sign(&kp, payload, ValidityWindow::new(1000, 2000));
-        let other = KeyPair::from_seed([1u8; 32]).public();
+        let other = KeyPair::from_seed(&[1u8; 32]).public();
         assert_eq!(
             cred.verify_at(&other, 1500, &NoRevocations),
             Err(CredError::WrongSigner)
@@ -561,7 +572,7 @@ mod tests {
     // machines (the all-zero seed public key is the RFC 8032 vector).
     #[test]
     fn golden_signature_is_stable() {
-        let kp = KeyPair::from_seed([0u8; 32]);
+        let kp = KeyPair::from_seed(&[0u8; 32]);
         let payload = hash_data(b"grant:read#42");
         let cred = SignedCredential::sign(&kp, payload, ValidityWindow::new(1000, 2000));
         assert_eq!(cred.key_id, KeyId::of(&kp.public()));
@@ -618,7 +629,7 @@ mod tests {
     // recompute each CRED_SEMANTICS_PINS digest from the LIVE code, so a change
     // in behaviour (signature, layout, a window edge, a verdict) moves a digest
     fn live_semantics_pins() -> [(&'static str, [u8; 32]); 12] {
-        let kp = KeyPair::from_seed([0u8; 32]);
+        let kp = KeyPair::from_seed(&[0u8; 32]);
         let pk = kp.public();
         let payload = hash_data(b"grant:read#42");
         let window = ValidityWindow::new(1000, 2000);
@@ -639,12 +650,9 @@ mod tests {
             code(cred.verify_at(&pk, 1500, &NoRevocations)),
         ])
         .0;
-        let so_pk = PublicKey(hex::<32>(
-            "0100000000000000000000000000000000000000000000000000000000000000",
-        ));
-        let so_sig = Signature(hex::<64>(
-            "58666666666666666666666666666666666666666666666666666666666666660100000000000000000000000000000000000000000000000000000000000000",
-        ));
+        // a small-order R under the ordinary key (a small-order key cannot be held)
+        let so_pk = pk;
+        let so_sig = Signature(hex::<64>(SMALL_ORDER_R_SIG));
         let so_cred = SignedCredential {
             key_id: KeyId::of(&so_pk),
             payload,

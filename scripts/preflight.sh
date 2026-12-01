@@ -993,8 +993,8 @@ step "ci.yml / float-environment: Semantics identifier (debug and release, every
   gh_step ci.yml.float-environment
 (
   export CARGO_TERM_COLOR="always" RUSTFLAGS="-Dwarnings"
-  scripts/run_tests.sh sign_semantics_id=4 -- cargo test --test sign_semantics_id
-  scripts/run_tests.sh sign_semantics_id=4 -- cargo test --release --test sign_semantics_id
+  scripts/run_tests.sh sign_semantics_id=5 -- cargo test --test sign_semantics_id
+  scripts/run_tests.sh sign_semantics_id=5 -- cargo test --release --test sign_semantics_id
 )
 )
 

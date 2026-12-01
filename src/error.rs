@@ -1,4 +1,4 @@
-//! Errors of the hex decoders.
+//! Errors of the hex decoders and of the public key check.
 
 use alloc::string::{String, ToString};
 use core::fmt;
@@ -14,6 +14,39 @@ impl fmt::Display for HexError {
 }
 
 impl core::error::Error for HexError {}
+
+/// 32 bytes (or 64 hex characters) that are not an Ed25519 public key this crate holds.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum KeyError {
+    /// The hex string does not decode to 32 bytes.
+    Hex(HexError),
+    /// The bytes are not the encoding of a point on the curve.
+    NotOnCurve,
+    /// The bytes encode a point, but not in its canonical form.
+    NotCanonical,
+    /// The point has small order: one signature would verify under it for any message.
+    SmallOrder,
+}
+
+impl fmt::Display for KeyError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Hex(e) => write!(f, "invalid public key: {e}"),
+            Self::NotOnCurve => f.write_str("invalid public key: not a point on the curve"),
+            Self::NotCanonical => f.write_str("invalid public key: non-canonical encoding"),
+            Self::SmallOrder => f.write_str("invalid public key: small-order point"),
+        }
+    }
+}
+
+impl core::error::Error for KeyError {
+    fn source(&self) -> Option<&(dyn core::error::Error + 'static)> {
+        match self {
+            Self::Hex(e) => Some(e),
+            _ => None,
+        }
+    }
+}
 
 /// Decode exactly `N` bytes from `2 * N` hex characters.
 pub(crate) fn decode<const N: usize>(hex: &str) -> Result<[u8; N], HexError> {

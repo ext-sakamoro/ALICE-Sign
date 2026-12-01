@@ -57,7 +57,7 @@ reference_repo = "ALICE-Crypto"
 [G5]
 status = "pass"
 evidence = [
-    "tests/sign_semantics_id.rs and tests/golden.rs in the release profile on ubuntu (x86_64), macOS (aarch64) and Windows (x86_64): `.github/workflows/ci.yml#scripts/run_tests.sh sign_semantics_id=4 -- cargo test --release --test sign_semantics_id` and the release half of the golden step; scripts/preflight.sh runs both profiles",
+    "tests/sign_semantics_id.rs and tests/golden.rs in the release profile on ubuntu (x86_64), macOS (aarch64) and Windows (x86_64): `.github/workflows/ci.yml#scripts/run_tests.sh sign_semantics_id=5 -- cargo test --release --test sign_semantics_id` and the release half of the golden step; scripts/preflight.sh runs both profiles",
 ]
 mutant = "as G4: the release run recomputes the same pins, so a mutant that moves a pin is red in both profiles"
 since = ""
@@ -67,7 +67,7 @@ reference_repo = "ALICE-Crypto"
 [G6]
 status = "pass"
 evidence = [
-    "`src/semantics.rs#pub const SIGN_SEMANTICS_ID` (4bab96c9...ff11), the fold of `src/semantics.rs#pub const SIGN_SEMANTICS_PINS` by the shared procedure (`src/semantics.rs#pub fn fold_semantics_pins`), with PREVIOUS_SIGN_SEMANTICS_IDS empty; cred keeps an identifier of its own (`src/cred.rs#pub const SEMANTICS_ID`)",
+    "`src/semantics.rs#pub const SIGN_SEMANTICS_ID` (e1e06e94...aa1b), the fold of `src/semantics.rs#pub const SIGN_SEMANTICS_PINS` by the shared procedure (`src/semantics.rs#pub fn fold_semantics_pins`), with PREVIOUS_SIGN_SEMANTICS_IDS empty; cred keeps an identifier of its own (`src/cred.rs#pub const SEMANTICS_ID`)",
     "tests/sign_semantics_id.rs: every pin recomputed from the live code, the fold equal to the identifier, the doc hex equal to the constant, and the fold independent of the table's order",
 ]
 mutant = "measured 2026-10-25, each reverted: verify_strict falling back to verify, an HMAC inner pad 0x37, a listed previous identifier, a little-endian name length in the fold and an unsorted fold each turn tests/sign_semantics_id.rs red; four of the five pins were recomputed independently (PyNaCl, hashlib, hmac) and match"

@@ -14,7 +14,7 @@
 //! ```
 //! use alice_sign::{hash_data, vc, KeyPair};
 //!
-//! let signer = KeyPair::from_seed([1u8; 32]);
+//! let signer = KeyPair::from_seed(&[1u8; 32]);
 //! let payload = hash_data(b"event:42@2026-07-01T12:00Z");
 //! let vc = vc::VerifiableCredentialBuilder::new(
 //!     "https://issuer.example/credentials/42",
@@ -196,7 +196,7 @@ impl VerifiableCredential {
         out.push(',');
         push_kv_string(&mut out, "verificationMethod", &self.issuer);
         out.push(',');
-        push_kv_hex(&mut out, "publicKeyHex", &self.signer_public.0);
+        push_kv_hex(&mut out, "publicKeyHex", self.signer_public.as_bytes());
         out.push(',');
         push_kv_hex(&mut out, "proofValueHex", &self.signature.0);
         out.push('}');
@@ -353,7 +353,7 @@ mod tests {
     use crate::hash_data;
 
     fn signer() -> KeyPair {
-        KeyPair::from_seed([7u8; 32])
+        KeyPair::from_seed(&[7u8; 32])
     }
 
     fn sample_hash() -> Hash {
@@ -400,7 +400,7 @@ mod tests {
         )
         .build_signed(&signer())
         .expect("in range");
-        let other = KeyPair::from_seed([9u8; 32]);
+        let other = KeyPair::from_seed(&[9u8; 32]);
         assert!(!vc.verify_by(&other.public()));
         assert!(vc.verify_by(&signer().public()));
     }

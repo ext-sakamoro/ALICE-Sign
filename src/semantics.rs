@@ -2,8 +2,8 @@
 //!
 //! [`SIGN_SEMANTICS_PINS`] pins, one SHA-256 each, the outputs of the crate's own entry points
 //! on fixed inputs: the Ed25519 public keys and signatures, SHA-256, HMAC-SHA256, the Merkle
-//! roots, and the verdicts of `verify` and `verify_strict` (including a small-order key, which
-//! only the strict one refuses). [`SIGN_SEMANTICS_ID`] folds them. Two builds with the same
+//! roots, the verdicts of `verify` and `verify_strict` (including a small-order R, which only
+//! the strict one refuses), and the verdicts of the public key check (`PublicKey::from_hex`). [`SIGN_SEMANTICS_ID`] folds them. Two builds with the same
 //! identifier return the same bytes and verdicts for every pinned scenario; a change in what the
 //! crate computes moves a pin and the identifier. `tests/sign_semantics_id.rs` recomputes every
 //! pin from the live code. The crate depends on no other Law-bearing crate, so no upstream
@@ -13,7 +13,7 @@
 //! # Hex form
 //!
 //! ```text
-//! 4bab96c9a3e77917a1b6e2af057da23f50109dd6c846b5b9e3792dc89b59ff11
+//! e1e06e94ccabd4f66335684fe96cf056f7d6a14fdc09f86a1414b23ccd3aaa1b
 //! ```
 //!
 //! # Fold
@@ -89,6 +89,10 @@ pub const SIGN_SEMANTICS_PINS: &[(&str, [u8; 32])] = &[
         hex32("bf909b92f2c8329720d15df102dda2accbf8010fe8d982f9e9af2024879eb751"),
     ),
     (
+        "golden public key checks",
+        hex32("f85b1d978d5ad496ad6b835c44be5ee2420daf775f086bbc81f481f0c654717f"),
+    ),
+    (
         "golden sha256",
         hex32("14aebd67c6575b74b36a33ea8836f2bbf7f18aa5f7ba7fa26f5fe852cb2c66c8"),
     ),
@@ -101,7 +105,7 @@ pub const SIGN_SEMANTICS_PINS: &[(&str, [u8; 32])] = &[
 /// The fold of [`SIGN_SEMANTICS_PINS`] ([`fold_semantics_pins`]), pinned by
 /// `tests/sign_semantics_id.rs`.
 pub const SIGN_SEMANTICS_ID: [u8; 32] =
-    hex32("4bab96c9a3e77917a1b6e2af057da23f50109dd6c846b5b9e3792dc89b59ff11");
+    hex32("e1e06e94ccabd4f66335684fe96cf056f7d6a14fdc09f86a1414b23ccd3aaa1b");
 
 /// Earlier values of [`SIGN_SEMANTICS_ID`] whose stamped data this build still reproduces: none
 /// (the identifier is new).

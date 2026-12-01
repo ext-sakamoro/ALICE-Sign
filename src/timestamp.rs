@@ -113,7 +113,6 @@ impl TimeStampToken {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::signature::PUBLIC_KEY_LENGTH;
 
     #[test]
     fn signing_bytes_layout() {
@@ -135,7 +134,7 @@ mod tests {
 
     #[test]
     fn issued_token_verifies() {
-        let tsa = KeyPair::from_seed([9u8; 32]);
+        let tsa = KeyPair::from_seed(&[9u8; 32]);
         let stamp = TimeStamp::new(hash_data(b"payload"), 1_720_000_000, 500);
         let token = TimeStampToken::issue(&tsa, stamp);
         assert!(token.verify());
@@ -144,7 +143,7 @@ mod tests {
 
     #[test]
     fn tampered_time_breaks_verification() {
-        let tsa = KeyPair::from_seed([1u8; 32]);
+        let tsa = KeyPair::from_seed(&[1u8; 32]);
         let stamp = TimeStamp::new(hash_data(b"payload"), 1000, 0);
         let mut token = TimeStampToken::issue(&tsa, stamp);
         token.stamp.unix_seconds = 2000;
@@ -153,7 +152,7 @@ mod tests {
 
     #[test]
     fn tampered_payload_breaks_verification() {
-        let tsa = KeyPair::from_seed([1u8; 32]);
+        let tsa = KeyPair::from_seed(&[1u8; 32]);
         let stamp = TimeStamp::new(hash_data(b"original"), 1000, 0);
         let mut token = TimeStampToken::issue(&tsa, stamp);
         token.stamp.payload_hash = hash_data(b"tampered");
@@ -162,11 +161,11 @@ mod tests {
 
     #[test]
     fn wrong_tsa_key_rejected_by_verify_by() {
-        let tsa = KeyPair::from_seed([1u8; 32]);
+        let tsa = KeyPair::from_seed(&[1u8; 32]);
         let stamp = TimeStamp::new(hash_data(b"payload"), 1000, 0);
         let token = TimeStampToken::issue(&tsa, stamp);
 
-        let other_public = PublicKey([0u8; PUBLIC_KEY_LENGTH]);
+        let other_public = KeyPair::from_seed(&[2u8; 32]).public();
         assert!(!token.verify_by(&other_public));
     }
 }

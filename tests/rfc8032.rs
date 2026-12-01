@@ -42,7 +42,7 @@ fn signing_reproduces_the_rfc_8032_vectors() {
     let mut compared = 0;
     for (i, (secret, public, message, signature)) in VECTORS.iter().enumerate() {
         let seed: [u8; 32] = bytes(secret).try_into().expect("32-byte secret");
-        let kp = KeyPair::from_seed(seed);
+        let kp = KeyPair::from_seed(&seed);
         assert_eq!(kp.public().to_hex(), *public, "TEST {} public key", i + 1);
         let sig = kp.sign(&bytes(message));
         assert_eq!(sig.to_hex(), *signature, "TEST {} signature", i + 1);

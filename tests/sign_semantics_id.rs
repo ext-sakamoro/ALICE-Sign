@@ -9,7 +9,9 @@
 use alice_sign::semantics::{
     fold_semantics_pins, PREVIOUS_SIGN_SEMANTICS_IDS, SIGN_SEMANTICS_ID, SIGN_SEMANTICS_PINS,
 };
-use alice_sign::{hash_data, hmac_sha256, Hash, KeyPair, MerkleTree, PublicKey, Signature};
+use alice_sign::{
+    hash_data, hmac_sha256, Hash, KeyError, KeyPair, MerkleTree, PublicKey, Signature,
+};
 
 fn pattern(n: usize) -> Vec<u8> {
     (0..n)
@@ -29,6 +31,40 @@ fn bytes32(s: &str) -> [u8; 32] {
     core::array::from_fn(|i| u8::from_str_radix(&s[2 * i..2 * i + 2], 16).expect("hex"))
 }
 
+fn bytes64(s: &str) -> [u8; 64] {
+    core::array::from_fn(|i| u8::from_str_radix(&s[2 * i..2 * i + 2], 16).expect("hex"))
+}
+
+/// Under the key of the seed [7; 32], over "alice-sign strict": R = the identity point (small
+/// order), S = k·a (tests/verify_strict.rs `SMALL_ORDER_R`). `verify` accepts it,
+/// `verify_strict` refuses it.
+const SMALL_ORDER_R: &str = "0100000000000000000000000000000000000000000000000000000000000000327b035e297e0853b2a3d6866fbde47f8afcea8bca3fba0e17e6df3c85e84408";
+
+/// The verdict of `PublicKey::from_hex` as one byte.
+fn key_code(hex: &str) -> u8 {
+    match PublicKey::from_hex(hex) {
+        Ok(_) => 0,
+        Err(KeyError::NotOnCurve) => 1,
+        Err(KeyError::NotCanonical) => 2,
+        Err(KeyError::SmallOrder) => 3,
+        Err(KeyError::Hex(_)) => 4,
+    }
+}
+
+/// The public keys of the key-check scenario: an ordinary key, the identity point (small order),
+/// the identity written as y = p + 1, the point y = 3 written as y = p + 3 (not small order,
+/// non-canonical), the point y = 3 in its canonical form, y = 2 (not on the curve), and a hex
+/// string one byte short.
+const KEY_CHECKS: [&str; 7] = [
+    "ea4a6c63e29c520abef5507b132ec5f9954776aebebe7b92421eea691446d22c",
+    "0100000000000000000000000000000000000000000000000000000000000000",
+    "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+    "f0ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+    "0300000000000000000000000000000000000000000000000000000000000000",
+    "0200000000000000000000000000000000000000000000000000000000000000",
+    "ea4a6c63e29c520abef5507b132ec5f9954776aebebe7b92421eea691446d2",
+];
+
 /// The scenarios, each written out: its pin is the SHA-256 of the bytes listed here.
 fn live_pins() -> Vec<(&'static str, [u8; 32])> {
     let seeds: [[u8; 32]; 3] = [[0u8; 32], [0x42u8; 32], core::array::from_fn(|i| i as u8)];
@@ -37,9 +73,9 @@ fn live_pins() -> Vec<(&'static str, [u8; 32])> {
     // public key || signature, for every seed and message
     let mut ed = Vec::new();
     for seed in seeds {
-        let kp = KeyPair::from_seed(seed);
+        let kp = KeyPair::from_seed(&seed);
         for m in &messages {
-            ed.extend_from_slice(&kp.public().0);
+            ed.extend_from_slice(kp.public().as_bytes());
             ed.extend_from_slice(&kp.sign(m).0);
         }
     }
@@ -71,35 +107,31 @@ fn live_pins() -> Vec<(&'static str, [u8; 32])> {
     }
 
     // verdicts of verify / verify_strict: a valid signature, another message, another key, and
-    // the identity point as the key with R = B, S = 1 (accepted by verify for any message,
-    // refused by verify_strict)
-    let kp = KeyPair::from_seed([7u8; 32]);
+    // a small-order R under the ordinary key (accepted by verify, refused by verify_strict)
+    let kp = KeyPair::from_seed(&[7u8; 32]);
     let sig = kp.sign(b"abc");
-    let other = KeyPair::from_seed([8u8; 32]).public();
-    let small = PublicKey(bytes32(
-        "0100000000000000000000000000000000000000000000000000000000000000",
-    ));
-    let mut so_sig = [0u8; 64];
-    so_sig[..32].copy_from_slice(&bytes32(
-        "5866666666666666666666666666666666666666666666666666666666666666",
-    ));
-    so_sig[32] = 1;
-    let so_sig = Signature(so_sig);
+    let other = KeyPair::from_seed(&[8u8; 32]).public();
+    let so_sig = Signature(bytes64(SMALL_ORDER_R));
     let mut verdicts = Vec::new();
     for (key, msg, s) in [
         (kp.public(), &b"abc"[..], &sig),
         (kp.public(), &b"abd"[..], &sig),
         (other, &b"abc"[..], &sig),
-        (small, &b"any message"[..], &so_sig),
+        (kp.public(), &b"alice-sign strict"[..], &so_sig),
     ] {
         verdicts.push(u8::from(key.verify(msg, s)));
         verdicts.push(u8::from(key.verify_strict(msg, s)));
     }
 
+    // the verdicts of the public key check (0 held, 1 not on the curve, 2 non-canonical,
+    // 3 small order, 4 not 64 hex digits)
+    let key_checks: Vec<u8> = KEY_CHECKS.iter().map(|k| key_code(k)).collect();
+
     vec![
         ("golden ed25519 public keys and signatures", sha(&ed)),
         ("golden hmac_sha256", sha(&hmac)),
         ("golden merkle roots", sha(&merkle)),
+        ("golden public key checks", sha(&key_checks)),
         ("golden sha256", sha(&sha256)),
         ("golden verify verdicts", sha(&verdicts)),
     ]
@@ -127,21 +159,26 @@ fn every_pin_is_recomputed_from_the_live_code_and_the_fold_is_the_identifier() {
 
 #[test]
 fn the_verdict_scenario_separates_verify_from_verify_strict() {
-    // the pinned verdicts are 1 1 / 0 0 / 0 0 / 1 0: the small-order key is the only case where
+    // the pinned verdicts are 1 1 / 0 0 / 0 0 / 1 0: the small-order R is the only case where
     // the two disagree, so a verify_strict that fell back to verify moves the pin
-    let kp = KeyPair::from_seed([7u8; 32]);
+    let kp = KeyPair::from_seed(&[7u8; 32]);
     let sig = kp.sign(b"abc");
     assert!(kp.public().verify(b"abc", &sig) && kp.public().verify_strict(b"abc", &sig));
-    let small = PublicKey(bytes32(
-        "0100000000000000000000000000000000000000000000000000000000000000",
-    ));
-    let mut so = [0u8; 64];
-    so[..32].copy_from_slice(&bytes32(
-        "5866666666666666666666666666666666666666666666666666666666666666",
-    ));
-    so[32] = 1;
-    assert!(small.verify(b"any message", &Signature(so)));
-    assert!(!small.verify_strict(b"any message", &Signature(so)));
+    let so = Signature(bytes64(SMALL_ORDER_R));
+    assert!(kp.public().verify(b"alice-sign strict", &so));
+    assert!(!kp.public().verify_strict(b"alice-sign strict", &so));
+}
+
+#[test]
+fn the_key_check_scenario_reaches_every_verdict() {
+    // each refusal is reached, in the order the check runs: the identity written as y = p + 1
+    // is refused as non-canonical before its order is looked at
+    let codes: Vec<u8> = KEY_CHECKS.iter().map(|k| key_code(k)).collect();
+    assert_eq!(codes, [0, 3, 2, 2, 0, 1, 4]);
+    assert_eq!(
+        PublicKey::from_bytes(&bytes32(KEY_CHECKS[0])).map(|k| *k.as_bytes()),
+        Ok(bytes32(KEY_CHECKS[0]))
+    );
 }
 
 #[test]
