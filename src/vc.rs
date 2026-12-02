@@ -138,15 +138,16 @@ impl VerifiableCredential {
         )
     }
 
-    /// Verify the embedded signature against the recorded signer public key.
-    /// A credential whose issuance time is past [`MAX_ISSUANCE_UNIX_SECONDS`]
-    /// does not verify.
+    /// Verify the embedded signature against the recorded signer public key,
+    /// with strict Ed25519 verification ([`PublicKey::verify_strict`]): a
+    /// signature whose R is a small-order point is refused. A credential whose
+    /// issuance time is past [`MAX_ISSUANCE_UNIX_SECONDS`] does not verify.
     #[must_use]
     pub fn verify(&self) -> bool {
         self.issuance_unix_seconds <= MAX_ISSUANCE_UNIX_SECONDS
             && self
                 .signer_public
-                .verify(&self.canonical_bytes(), &self.signature)
+                .verify_strict(&self.canonical_bytes(), &self.signature)
     }
 
     /// Verify that the embedded signature was produced by `expected_signer`.
@@ -460,5 +461,37 @@ mod tests {
             iso8601_utc(1_751_371_200).as_deref(),
             Ok("2025-07-01T12:00:00Z")
         );
+    }
+
+    /// Under the key of the seed [0; 32], over the canonical bytes of id `urn:vc:1`, issuer
+    /// `did:alice:issuer`, subject `did:alice:subject`, the payload `claim` and the issuance
+    /// time 1_700_000_000: R = the identity point (small order), S = k·a. Plain `verify`
+    /// accepts it, `verify_strict` refuses it (values computed by a separate program with the
+    /// RFC 8032 section 6 arithmetic, copied here).
+    const SMALL_ORDER_R_SIG: &str = "01000000000000000000000000000000000000000000000000000000000000006bd48dd11362d1b6822ddac9ca04ec0afe1847712a70da395a4a43653131b40f";
+
+    fn hex<const N: usize>(s: &str) -> [u8; N] {
+        assert_eq!(s.len(), 2 * N);
+        core::array::from_fn(|i| u8::from_str_radix(&s[2 * i..2 * i + 2], 16).expect("hex"))
+    }
+
+    // oracle: a credential whose signature has a small-order R is refused, though plain
+    // Ed25519 verification accepts the same signature over the same bytes
+    #[test]
+    fn a_small_order_r_signature_is_refused() {
+        let signer_public = KeyPair::from_seed(&[0u8; 32]).public();
+        let vc = VerifiableCredential {
+            id: "urn:vc:1".into(),
+            issuer: "did:alice:issuer".into(),
+            subject: "did:alice:subject".into(),
+            payload_hash: hash_data(b"claim"),
+            issuance_unix_seconds: 1_700_000_000,
+            signer_public,
+            signature: Signature(hex::<64>(SMALL_ORDER_R_SIG)),
+        };
+        assert!(signer_public.verify(&vc.canonical_bytes(), &vc.signature));
+        assert!(!signer_public.verify_strict(&vc.canonical_bytes(), &vc.signature));
+        assert!(!vc.verify());
+        assert!(!vc.verify_by(&signer_public));
     }
 }

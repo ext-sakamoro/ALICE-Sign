@@ -89,11 +89,13 @@ impl TimeStampToken {
     }
 
     /// Verify that the signature is valid for the recorded timestamp under
-    /// the recorded `TSA` public key.
+    /// the recorded `TSA` public key, with strict Ed25519 verification
+    /// ([`PublicKey::verify_strict`]): a signature whose R is a small-order
+    /// point is refused.
     #[must_use]
     pub fn verify(&self) -> bool {
         self.tsa_public
-            .verify(&self.stamp.signing_bytes(), &self.signature)
+            .verify_strict(&self.stamp.signing_bytes(), &self.signature)
     }
 
     /// Verify against an expected `TSA` public key.
@@ -167,5 +169,36 @@ mod tests {
 
         let other_public = KeyPair::from_seed(&[2u8; 32]).public();
         assert!(!token.verify_by(&other_public));
+    }
+
+    /// Under the key of the seed [0; 32], over the signing bytes of the payload `ledger entry 7`
+    /// at 1_700_000_000 s + 123 ns: R = the identity point (small order), S = k·a. Plain
+    /// `verify` accepts it, `verify_strict` refuses it (values computed by a separate program
+    /// with the RFC 8032 section 6 arithmetic, copied here).
+    const SMALL_ORDER_R_SIG: &str = "01000000000000000000000000000000000000000000000000000000000000003dd23f5f56c037965f5ea7330c1ebf666f7db5453b02e267af46b8a44f907508";
+    const SEED0_PUBLIC: &str = "3b6a27bcceb6a42d62a3a8d02a6f0d73653215771de243a63ac048a18b59da29";
+
+    fn hex<const N: usize>(s: &str) -> [u8; N] {
+        assert_eq!(s.len(), 2 * N);
+        core::array::from_fn(|i| u8::from_str_radix(&s[2 * i..2 * i + 2], 16).expect("hex"))
+    }
+
+    // oracle: a token whose signature has a small-order R is refused, though plain Ed25519
+    // verification accepts the same signature over the same bytes
+    #[test]
+    fn a_small_order_r_signature_is_refused() {
+        let tsa_public = KeyPair::from_seed(&[0u8; 32]).public();
+        assert_eq!(tsa_public.as_bytes(), &hex::<32>(SEED0_PUBLIC));
+        let stamp = TimeStamp::new(hash_data(b"ledger entry 7"), 1_700_000_000, 123);
+        let signature = Signature(hex::<64>(SMALL_ORDER_R_SIG));
+        assert!(tsa_public.verify(&stamp.signing_bytes(), &signature));
+        assert!(!tsa_public.verify_strict(&stamp.signing_bytes(), &signature));
+        let token = TimeStampToken {
+            stamp,
+            tsa_public,
+            signature,
+        };
+        assert!(!token.verify());
+        assert!(!token.verify_by(&tsa_public));
     }
 }
